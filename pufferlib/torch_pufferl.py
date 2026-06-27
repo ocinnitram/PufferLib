@@ -227,7 +227,11 @@ class PuffeRL:
                 self.values[t] = value.flatten()
 
             prof.mark(2)
-            actions_flat = (action.T if action.dim() > 1 else action.unsqueeze(-1)).to(dtype=torch.float32).contiguous()
+            # Policy actions are agent-major: shape [N_agents, n_actions]. The vecenv
+            # reads them agent-major too (env->actions = buf + slot*n_actions), matching
+            # the observation layout. Transposing wrote them action-major, scrambling
+            # actions across agents for any env with n_actions > 1 (no-op when n_actions == 1).
+            actions_flat = (action if action.dim() > 1 else action.unsqueeze(-1)).to(dtype=torch.float32).contiguous()
             if self.gpu:
                 actions_flat = actions_flat.cuda()
                 self._vec.gpu_step(actions_flat.data_ptr())
